@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Control de Cuentas &amp; Recordatorios WhatsApp</title>
+  <meta name="description" content="Aplicación web instalable (PWA) para controlar ventas de cuentas, enviar recordatorios por WhatsApp y recibir avisos 2 días antes del vencimiento con sincronización en la nube." />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Cuentas WA" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Auth Gate (only shown when Supabase is configured and user is signed out) -->
+  <section id="auth-view" class="hidden" aria-label="Iniciar sesión">
+    <div class="auth-card">
+      <div class="brand" style="justify-content: center;">
+        <img src="./icons/icon-192.png" alt="Icono Control de Cuentas" class="brand-icon" />
+        <div class="brand-text">
+          <h1 class="brand-title">Control de Cuentas</h1>
+          <span class="hint">Sincronización en la nube · Celular y PC</span>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" type="button" class="auth-tab active" role="tab" aria-selected="true">Iniciar sesión</button>
+        <button id="tab-signup" type="button" class="auth-tab" role="tab" aria-selected="false">Crear cuenta</button>
+      </div>
+
+      <form id="auth-form" class="section-block">
+        <div class="field">
+          <label for="auth-email">Correo electrónico</label>
+          <input id="auth-email" type="email" class="input" required autocomplete="email" placeholder="tu@correo.com" />
+        </div>
+        <div class="field">
+          <label for="auth-password">Contraseña</label>
+          <input id="auth-password" type="password" class="input" required minlength="6" autocomplete="current-password" placeholder="Mínimo 6 caracteres" />
+        </div>
+        <div id="auth-message" class="hidden status-box"></div>
+        <button id="btn-auth-submit" type="submit" class="btn btn-primary btn-full">Entrar</button>
+      </form>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <button id="btn-use-local" type="button" class="btn-link">Usar solo en este dispositivo</button>
+        <button id="btn-auth-config" type="button" class="btn-link" style="color:var(--text-muted);">Cambiar servidor</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main App View -->
+  <div id="app-view" class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <img src="./icons/icon-192.png" alt="Logo" class="brand-icon" />
+        <div class="brand-text">
+          <h1 class="brand-title">Control de Cuentas</h1>
+          <button id="btn-sync-status" type="button" class="sync-pill" title="Ver estado de sincronización y nube">
+            <span id="sync-dot" class="sync-dot"></span>
+            <span id="sync-label">Modo local · Conectar nube</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-theme" type="button" class="btn btn-icon" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
+          <svg id="theme-icon-sun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg id="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <button id="btn-open-settings" type="button" class="btn btn-icon" title="Opciones, nube y respaldo" aria-label="Opciones">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+
+        <button id="btn-new-account" type="button" class="btn btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>Agregar</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- PWA Install Prompt Banner -->
+    <div id="install-banner" class="install-banner hidden">
+      <span>📲 Instala <strong>Cuentas WA</strong> en tu pantalla de inicio como una app.</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button id="btn-install-app" type="button" class="btn btn-primary btn-sm">Instalar</button>
+        <button id="btn-dismiss-install" type="button" class="btn-link" style="color:var(--text-muted);">Ahora no</button>
+      </div>
+    </div>
+
+    <!-- Stats Strip -->
+    <section class="stats-grid" aria-label="Resumen">
+      <button type="button" class="stat-card" data-stat-filter="reminder">
+        <div class="stat-top">
+          <span class="stat-label">Por avisar</span>
+          <span class="stat-dot warn"></span>
+        </div>
+        <div id="stat-reminder" class="stat-value tabular-nums">0</div>
+        <div class="stat-sub">≤ 2 días</div>
+      </button>
+
+      <button type="button" class="stat-card" data-stat-filter="expired">
+        <div class="stat-top">
+          <span class="stat-label">Vencidas</span>
+          <span class="stat-dot err"></span>
+        </div>
+        <div id="stat-expired" class="stat-value tabular-nums">0</div>
+        <div class="stat-sub">Renovar</div>
+      </button>
+
+      <button type="button" class="stat-card" data-stat-filter="active">
+        <div class="stat-top">
+          <span class="stat-label">Activas</span>
+          <span class="stat-dot ok"></span>
+        </div>
+        <div id="stat-active" class="stat-value tabular-nums">0</div>
+        <div class="stat-sub">Al día</div>
+      </button>
+    </section>
+
+    <!-- Alert Banner -->
+    <div id="alert-banner" class="banner hidden"></div>
+
+    <!-- Demo Banner -->
+    <div id="demo-banner" class="banner hidden">
+      <span class="hint">Mostrando cuentas de ejemplo para probar el sistema.</span>
+      <button id="btn-clear-demo" type="button" class="btn-link">Limpiar ejemplos</button>
+    </div>
+
+    <!-- Search & Filter Controls -->
+    <section class="controls-bar">
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input id="search-input" type="search" class="search-input" placeholder="Buscar por cliente, cuenta o WhatsApp..." />
+      </div>
+
+      <div class="chips-row">
+        <div class="chip-scroll">
+          <button type="button" class="chip active" data-filter="all">Todas</button>
+          <button type="button" class="chip" data-filter="reminder">Avisar (2 días)</button>
+          <button type="button" class="chip" data-filter="expired">Vencidas</button>
+          <button type="button" class="chip" data-filter="active">Al día</button>
+        </div>
+
+        <button id="btn-export-ics-all" type="button" class="btn btn-sm" title="Descargar recordatorios para tu calendario">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          <span class="hide-mobile">Calendario</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- List -->
+    <main id="accounts-list" class="accounts-list" aria-live="polite"></main>
+
+    <!-- Empty State -->
+    <section id="empty-state" class="empty-state hidden">
+      <div class="empty-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>
+        </svg>
+      </div>
+      <h2 id="empty-title" class="empty-title">Sin cuentas registradas</h2>
+      <p id="empty-subtitle" class="empty-desc">Agrega tu primera venta para calcular el aviso 2 días antes y abrir WhatsApp en un toque.</p>
+      <button id="btn-empty-add" type="button" class="btn btn-primary">+ Agregar cuenta</button>
+    </section>
+
+    <footer id="app-footer" class="app-footer">
+      Funciona en celular y PC · Instala la app o conecta Supabase en <strong>Opciones</strong> para sincronizar en la nube.
+    </footer>
+  </div>
+
+  <!-- Mobile Floating Action Button -->
+  <button id="fab-add" type="button" class="fab" aria-label="Agregar nueva cuenta">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+  </button>
+
+  <!-- Add / Edit Modal -->
+  <div id="account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title">Nueva cuenta vendida</h2>
+        <button id="btn-close-modal" type="button" class="btn btn-icon btn-sm" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="account-form" class="modal-body">
+        <input type="hidden" id="field-id" />
+
+        <div class="field">
+          <label for="field-account">Nombre de la cuenta / servicio <span class="req">*</span></label>
+          <input id="field-account" type="text" class="input" required placeholder="Ej. Netflix 1 Pantalla, Spotify, Canva Pro..." />
+          <div class="quick-tags">
+            <button type="button" class="quick-tag" data-quick-account="Netflix">Netflix</button>
+            <button type="button" class="quick-tag" data-quick-account="Spotify">Spotify</button>
+            <button type="button" class="quick-tag" data-quick-account="Disney+">Disney+</button>
+            <button type="button" class="quick-tag" data-quick-account="Max">Max</button>
+            <button type="button" class="quick-tag" data-quick-account="Prime Video">Prime</button>
+            <button type="button" class="quick-tag" data-quick-account="Canva Pro">Canva Pro</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="field-client">Nombre del cliente <span class="req">*</span></label>
+          <input id="field-client" type="text" class="input" required placeholder="Ej. María Pérez" />
+        </div>
+
+        <div class="field">
+          <label for="field-phone">Número de WhatsApp <span class="req">*</span></label>
+          <div class="phone-row">
+            <select id="field-country" class="select">
+              <option value="58">+58 VE</option>
+              <option value="57">+57 CO</option>
+              <option value="1">+1 US</option>
+              <option value="52">+52 MX</option>
+              <option value="34">+34 ES</option>
+              <option value="51">+51 PE</option>
+              <option value="56">+56 CL</option>
+              <option value="54">+54 AR</option>
+              <option value="593">+593 EC</option>
+              <option value="507">+507 PA</option>
+              <option value="">Otro</option>
+            </select>
+            <input id="field-phone" type="tel" inputmode="tel" class="input tabular-nums" required placeholder="0414 1234567" />
+          </div>
+          <p id="phone-preview" class="hint">Si empiezas con 0 (ej. 0414...), se convierte automáticamente a formato internacional.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="field-purchase">Fecha de compra <span class="req">*</span></label>
+            <input id="field-purchase" type="date" class="input" required />
+          </div>
+          <div class="field">
+            <label for="field-duration">Duración del plan</label>
+            <select id="field-duration" class="select">
+              <option value="15">15 días</option>
+              <option value="30" selected>1 mes (30 días)</option>
+              <option value="60">2 meses (60 días)</option>
+              <option value="90">3 meses (90 días)</option>
+              <option value="180">6 meses (180 días)</option>
+              <option value="365">1 año (365 días)</option>
+              <option value="custom">Fecha manual...</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="field-expiry">Fecha de vencimiento <span class="req">*</span></label>
+            <input id="field-expiry" type="date" class="input" required />
+          </div>
+          <div class="field">
+            <label for="field-remind-days">Avisar antes de vencer</label>
+            <select id="field-remind-days" class="select">
+              <option value="1">1 día antes</option>
+              <option value="2" selected>2 días antes</option>
+              <option value="3">3 días antes</option>
+              <option value="5">5 días antes</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="preview-box">
+          <svg width="16" height="16" style="color:var(--warning); flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="reminder-preview-text"></span>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="field-price">Monto (opcional)</label>
+            <input id="field-price" type="text" class="input" placeholder="Ej. $4" />
+          </div>
+          <div class="field">
+            <label for="field-notes">Nota / Perfil / Correo</label>
+            <input id="field-notes" type="text" class="input" placeholder="Ej. Perfil 2 · PIN 1234" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-cancel-modal" type="button" class="btn">Cancelar</button>
+          <button id="btn-save-account" type="submit" class="btn btn-primary">Guardar cuenta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings / Cloud / Backup Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="settings-title" class="modal-title">Opciones, nube y respaldo</h2>
+        <button id="btn-close-settings" type="button" class="btn btn-icon btn-sm" aria-label="Cerrar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Cloud / Supabase Section -->
+        <section class="section-block">
+          <h3 class="section-title">Sincronización en la nube (Supabase)</h3>
+          <div id="cloud-status-box" class="status-box">
+            Sin conectar — los datos se guardan solo en este dispositivo.
+          </div>
+
+          <div id="cloud-signed-in-panel" class="hidden section-block">
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button id="btn-sync-now" type="button" class="btn btn-sm">↻ Sincronizar ahora</button>
+              <button id="btn-upload-local" type="button" class="btn btn-sm">Subir cuentas locales</button>
+              <button id="btn-sign-out" type="button" class="btn btn-sm" style="color:var(--danger);">Cerrar sesión</button>
+            </div>
+          </div>
+
+          <div id="cloud-signed-out-actions" class="hidden" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-go-login" type="button" class="btn btn-primary btn-sm">Ir a iniciar sesión</button>
+          </div>
+
+          <form id="cloud-config-form" class="section-block">
+            <div class="field">
+              <label for="cfg-supabase-url">Supabase Project URL</label>
+              <input id="cfg-supabase-url" type="url" class="input" placeholder="https://tu-proyecto.supabase.co" />
+            </div>
+            <div class="field">
+              <label for="cfg-supabase-key">Supabase Publishable / Anon Key</label>
+              <input id="cfg-supabase-key" type="text" class="input" placeholder="sb_publishable_... o eyJhbGciOi..." />
+            </div>
+            <p class="hint">
+              Copia ambos datos en <strong>Supabase → Project Settings → API Keys</strong> (plan gratuito). También puedes pegarlos una vez en <span class="code-inline">config.js</span>.
+            </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary btn-sm">Guardar y conectar</button>
+              <button id="btn-clear-cloud" type="button" class="btn btn-sm">Desconectar</button>
+            </div>
+          </form>
+        </section>
+
+        <hr class="divider" />
+
+        <!-- WhatsApp Template -->
+        <section class="section-block">
+          <h3 class="section-title">Mensaje automático de WhatsApp</h3>
+          <p class="hint">
+            Variables: <span class="code-inline">{cliente}</span>, <span class="code-inline">{cuenta}</span>, <span class="code-inline">{vence}</span>, <span class="code-inline">{compra}</span>, <span class="code-inline">{monto}</span>
+          </p>
+          <textarea id="field-template" class="textarea" rows="4"></textarea>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <button id="btn-reset-template" type="button" class="btn-link" style="color:var(--text-muted);">Restaurar original</button>
+            <button id="btn-save-template" type="button" class="btn btn-primary btn-sm">Guardar mensaje</button>
+          </div>
+        </section>
+
+        <hr class="divider" />
+
+        <!-- Notifications & Calendar -->
+        <section class="section-block">
+          <h3 class="section-title">Alertas y calendario</h3>
+          <p class="hint">
+            Para recibir alertas incluso con la app cerrada, descarga el archivo <span class="code-inline">.ics</span> y ábrelo en tu celular o PC (alarma 2 días antes a las 9:00 AM).
+          </p>
+          <div class="grid-2">
+            <button id="btn-enable-notifs" type="button" class="btn btn-sm">Activar avisos del navegador</button>
+            <button id="btn-settings-ics" type="button" class="btn btn-sm">Descargar calendario (.ics)</button>
+          </div>
+        </section>
+
+        <hr class="divider" />
+
+        <!-- Backup -->
+        <section class="section-block">
+          <h3 class="section-title">Respaldo y exportación</h3>
+          <div class="grid-2">
+            <button id="btn-export-json" type="button" class="btn btn-sm">Exportar respaldo (.json)</button>
+            <label for="input-import-json" class="btn btn-sm" style="margin:0;">
+              Importar respaldo (.json)
+              <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+          <button id="btn-export-csv" type="button" class="btn btn-sm btn-full">Exportar a Excel / Sheets (.csv)</button>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
